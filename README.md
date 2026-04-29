@@ -1,116 +1,189 @@
-# Room Booking Laravel Subsystem
+# Room Booking Subsystem
 
-This repository now includes a self-contained room booking subsystem built into the existing Laravel 12 application.
+## 1. Subsystem Name
 
-## Access
+Room Booking Subsystem
 
-- Dashboard: `/room-booking`
-- Rooms: `/room-booking/rooms`
-- Bookings: `/room-booking/bookings`
-- New request: `/room-booking/bookings/create`
+## 2. Short Description
 
-## Included scope
+This subsystem is a Laravel-based room booking module for managing rooms, requesters, bookings, and booking history. It allows users to create bookings, enforce business rules, track status changes, and filter booking records from the `/room-booking` route group.
 
-- Database migrations for `rooms` and `bookings`
-- Eloquent models with query filtering helpers
-- Controllers and prefixed web routes
-- Blade views for dashboard, room browsing, booking creation, booking listing, and booking detail
-- Database seeder with sample rooms and bookings
-- Form request validation for booking creation and workflow updates
-- Business rule enforcement through a dedicated booking service
-- Search and filtering for rooms and bookings
-- Booking workflow state transitions
+## 3. Main Features
 
-## Booking workflow
+- Create, edit, and delete rooms
+- Create requesters
+- Create bookings with automatic duration calculation
+- Prevent overlapping room bookings
+- Enforce business-hour and maximum-duration rules
+- Limit requesters to 2 active bookings per day
+- Cancel or complete bookings
+- Record booking history automatically
+- Filter bookings by room, requester, date, status, and purpose keyword
+
+## 4. Business Rules
+
+- Business hours are `08:00` to `18:00`
+- End time must be after start time
+- Maximum booking duration is `3 hours`
+- `duration_minutes` is calculated automatically
+- A room cannot have overlapping bookings on the same date
+- Cancelled bookings do not count as overlaps
+- One requester can have a maximum of `2` active bookings per day
+- Only active rooms can be booked
+
+## 5. Workflow
 
 Initial status:
 
-- `pending`
+- `booked`
 
 Allowed transitions:
 
-- `pending -> approved`
-- `pending -> rejected`
-- `pending -> cancelled`
-- `approved -> completed`
-- `approved -> cancelled`
+- `booked -> completed`
+- `booked -> cancelled`
 
 Terminal statuses:
 
-- `rejected`
-- `cancelled`
 - `completed`
+- `cancelled`
 
-## Business rules
+Completed and cancelled bookings cannot change status again.
 
-- Only active rooms can be booked.
-- Attendee count cannot exceed room capacity.
-- Booking date must be today or later.
-- Bookings are limited to weekdays.
-- Operating hours are `08:00` to `18:00`.
-- Maximum duration per booking is 4 hours.
-- Overlapping `pending` or `approved` bookings for the same room are blocked.
-- A rejection reason is required when moving a request to `rejected`.
+## 6. Database Tables
 
-## Search and filtering
+- `room_types`
+- `rooms`
+- `requesters`
+- `bookings`
+- `booking_histories`
 
-Rooms:
+## 7. Relationships
 
-- Text search by room name, location, floor, or description
-- Minimum capacity filter
-- Active or inactive filter
+- `RoomType hasMany Rooms`
+- `Room belongsTo RoomType`
+- `Room hasMany Bookings`
+- `Requester hasMany Bookings`
+- `Booking belongsTo Room`
+- `Booking belongsTo Requester`
+- `Booking hasMany BookingHistories`
+- `BookingHistory belongsTo Booking`
 
-Bookings:
+## 8. Route List
 
-- Text search by requester name, requester email, purpose, or room name
-- Status filter
-- Room filter
-- Date range filter
+All routes use this group:
 
-## Setup
+```php
+Route::prefix('room-booking')->name('room-booking.')->group(...)
+```
 
-1. Install dependencies if needed:
+Routes:
+
+- `GET /room-booking` -> dashboard / booking overview
+- `GET /room-booking/rooms`
+- `GET /room-booking/rooms/create`
+- `POST /room-booking/rooms`
+- `GET /room-booking/rooms/{room}/edit`
+- `PUT /room-booking/rooms/{room}`
+- `DELETE /room-booking/rooms/{room}`
+- `GET /room-booking/requesters`
+- `GET /room-booking/requesters/create`
+- `POST /room-booking/requesters`
+- `GET /room-booking/bookings`
+- `GET /room-booking/bookings/create`
+- `POST /room-booking/bookings`
+- `GET /room-booking/bookings/{booking}`
+- `PATCH /room-booking/bookings/{booking}/cancel`
+- `PATCH /room-booking/bookings/{booking}/complete`
+
+## 9. Setup Instructions
+
+1. Install dependencies:
 
 ```bash
 composer install
 ```
 
-2. Configure your `.env` database settings.
-
-3. Run the migrations and seeders:
+2. Copy environment file if needed:
 
 ```bash
-php artisan migrate --seed
+copy .env.example .env
 ```
 
-4. Start the local server:
+3. Generate the application key:
+
+```bash
+php artisan key:generate
+```
+
+4. Configure database settings in `.env`
+
+5. Run fresh migrations with seed data:
+
+```bash
+php artisan migrate:fresh --seed
+```
+
+6. Start the application:
 
 ```bash
 php artisan serve
 ```
 
-5. Open `http://localhost:8000/room-booking`.
+7. Open:
 
-## Seeded demo data
+```text
+http://127.0.0.1:8000
+```
 
-The `RoomBookingSeeder` adds:
+Then use the Room Booking links from the home page, or go directly to:
 
-- Multiple rooms with capacities, locations, and feature lists
-- Example bookings in `pending`, `approved`, and `completed` states
+```text
+http://127.0.0.1:8000/room-booking
+```
 
-The default `DatabaseSeeder` also keeps the example Laravel user and now calls the room booking seeder.
+## 10. Demo Steps
 
-## Tests
+1. Create a room
+   Open `/room-booking/rooms/create`, enter room type, name, location, capacity, and save.
 
-Run the automated test suite with:
+2. Create a requester
+   Open `/room-booking/requesters/create`, enter requester name, email, and department, then save.
+
+3. Create a booking
+   Open `/room-booking/bookings/create`, choose a room and requester, enter date, start time, end time, and purpose, then save.
+
+4. Test overlapping booking error
+   Create a second booking for the same room, same date, and overlapping time. The form should reject it with an overlap error.
+
+5. Test business hours error
+   Try creating a booking before `08:00` or ending after `18:00`. The form should reject it.
+
+6. Test max duration error
+   Try creating a booking longer than `3 hours`. The form should reject it.
+
+7. Cancel a booking
+   Open a booking with status `booked`, click `Cancel`, and confirm the booking status changes to `cancelled`.
+
+8. Complete a booking
+   Open a booking with status `booked`, click `Complete`, and confirm the booking status changes to `completed`.
+
+9. Filter bookings
+   Open `/room-booking/bookings` and filter by room, requester, booking date, status, or purpose keyword.
+
+10. View booking history
+   Open a booking details page and review the `Booking History` section to see creation and status-change records.
+
+## Notes
+
+- The subsystem is reachable from the main home page through quick links.
+- Booking pagination keeps active filters by using:
+
+```php
+$bookings->appends(request()->query())->links()
+```
+
+- Automated verification can be run with:
 
 ```bash
 php artisan test
 ```
-
-Feature coverage includes:
-
-- Room booking dashboard route availability
-- Successful booking creation
-- Overlap prevention
-- Workflow transition updates
